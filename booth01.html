@@ -70,13 +70,13 @@ const ENTRY_A       = "entry.1362866737"; // score_a
 const ENTRY_B       = "entry.1708739987"; // score_b
 const ENTRY_C       = "entry.1485259614"; // score_c
 
-const BOOTH_ID      = "Booth_1";
+const BOOTH_ID      = "Booth_01";
 const LABEL_A       = "Skill";
 const LABEL_B       = "Effort";
 const LABEL_C       = "Participation";
 const OPTIONS_A     = [-5,-1,0,1,2,3];
-const OPTIONS_B     = [0,1,2,3];
-const OPTIONS_C     = [-2,-1,0,1,2,3];
+const OPTIONS_B     = [0,1,2,3,4];
+const OPTIONS_C     = [-1,0,1,2,3,4];
 /* ==================================================== */
 
 const video     = document.getElementById('video');
@@ -112,9 +112,7 @@ function buildButtons(containerId, options, targetKey) {
 }
 
 function checkReady() {
-  if (!currentStudent) return;
-if (selected.a === null || selected.b === null || selected.c === null) return;
- {
+  if (selected.a !== null && selected.b !== null && selected.c !== null) {
     submitBtn.classList.add('active');
   } else {
     submitBtn.classList.remove('active');
