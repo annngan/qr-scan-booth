@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Booth 1 QR Scanner</title>
+<title>Booth Multi-Score Scanner</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; padding:16px; background:#f4f6f8; color:#222;
@@ -17,16 +17,15 @@
   #student { max-width:460px; margin:0 auto 12px; min-height:58px; padding:8px;
              background:#fff; border-radius:12px; text-align:center;
              font-size:32px; font-weight:800; letter-spacing:1px; }
-  #pointsRow { max-width:460px; margin:0 auto; display:none;
-               grid-template-columns:repeat(2,1fr); gap:12px; }
-  #pointsRow.show { display:grid; }
-  .ptBtn { font-size:30px; font-weight:800; padding:22px 0; border:none;
-           border-radius:14px; background:#1e8e4f; color:#fff; box-shadow:0 3px 0 #14663a; }
-  .ptBtn:active { transform:translateY(2px); box-shadow:none; }
-  #resetWrap { max-width:460px; margin:16px auto 0; display:none; }
-  #resetWrap.show { display:block; }
-  #resetBtn { width:100%; font-size:20px; padding:16px; border-radius:14px;
-              border:2px solid #999; background:#fff; color:#333; }
+  .section { max-width:460px; margin:12px auto; background:#fff; padding:12px; border-radius:12px; }
+  .section h3 { margin:0 0 8px; font-size:16px; }
+  .btnGroup { display:flex; gap:8px; flex-wrap:wrap; }
+  .scoreBtn { flex:1; min-width:70px; font-size:20px; padding:14px 8px; border:none; border-radius:10px; background:#e2e8f0; }
+  .scoreBtn.selected { background:#1e8e4f; color:white; }
+  #submitWrap, #resetWrap { max-width:460px; margin:16px auto 0; }
+  #submitBtn { width:100%; font-size:20px; padding:16px; border-radius:14px; border:none; background:#999; color:#fff; pointer-events:none; }
+  #submitBtn.active { background:#2563eb; pointer-events:auto; }
+  #resetBtn { width:100%; font-size:20px; padding:16px; border-radius:14px; border:2px solid #999; background:#fff; color:#333; }
 </style>
 </head>
 <body>
@@ -40,78 +39,128 @@
 
 <div id="status">Point the camera at the student QR...</div>
 <div id="student"></div>
-<div id="pointsRow"></div>
-<div id="resetWrap"><button id="resetBtn">Next Student</button></div>
+
+<div class="section" id="groupA" style="display:none;">
+  <h3>Skill Score</h3>
+  <div class="btnGroup" id="btnsA"></div>
+</div>
+<div class="section" id="groupB" style="display:none;">
+  <h3>Effort Score</h3>
+  <div class="btnGroup" id="btnsB"></div>
+</div>
+<div class="section" id="groupC" style="display:none;">
+  <h3>Participation Score</h3>
+  <div class="btnGroup" id="btnsC"></div>
+</div>
+
+<div id="submitWrap" style="display:none;">
+  <button id="submitBtn">Submit all scores</button>
+</div>
+<div id="resetWrap" style="display:none;">
+  <button id="resetBtn">Next Student</button>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <script>
-/* ================= EDIT ONLY THIS BLOCK ================= */
-const FORM_BASE     = "https://docs.google.com/forms/d/e/1FAIpQLSd4-g1UWILBC2F3eo17MJMIvHgb5NyqaQwjFhdRqxlcE8gwWw/viewform";
-const ENTRY_STUDENT = "entry.2056784216";   // student_id
-const ENTRY_BOOTH   = "entry.309949940";   // booth_id
-const ENTRY_POINTS  = "entry.1362866737";   // points
+/* ================= EDIT THIS BLOCK ================= */
+const FORM_BASE     = "https://docs.google.com/forms/d/e/1M-eSIZmNN_Me3E5OhUsw6UhO6183wnKqEnPuuyDnS0k/viewform";
+const ENTRY_STUDENT = "entry.2056784216";
+const ENTRY_BOOTH   = "entry.309949940";
+const ENTRY_A       = "entry.1362866737"; // score_a
+const ENTRY_B       = "entry.1708739987"; // score_b
+const ENTRY_C       = "entry.1485259614"; // score_c
 
-const BOOTH_ID      = "Booth_01";
-const SCORE_BUTTONS = [1, 2, 3, 4, 5];
-/* ======================================================== */
+const BOOTH_ID      = "Booth_1";
+const LABEL_A       = "Skill";
+const LABEL_B       = "Effort";
+const LABEL_C       = "Participation";
+const OPTIONS_A     = [-5,-1,0,1,2,3];
+const OPTIONS_B     = [0,1,2,3];
+const OPTIONS_C     = [-2,-1,0,1,2,3];
+/* ==================================================== */
 
 const video     = document.getElementById('video');
 const statusEl  = document.getElementById('status');
 const studentEl = document.getElementById('student');
-const pointsRow = document.getElementById('pointsRow');
-const resetWrap = document.getElementById('resetWrap');
+const submitBtn = document.getElementById('submitBtn');
 
 document.getElementById('boothLabel').textContent = 'Booth: ' + BOOTH_ID;
 
 let scanning = true;
 let currentStudent = null;
+let selected = { a:null, b:null, c:null };
 let cooldownUntil = 0;
 
-/* ---- build score buttons ---- */
-SCORE_BUTTONS.forEach(p => {
-  const b = document.createElement('button');
-  b.className = 'ptBtn';
-  b.textContent = '+' + p;
-  b.addEventListener('click', () => submitScore(p));
-  pointsRow.appendChild(b);
-});
+function buildButtons(containerId, options, targetKey) {
+  const wrap = document.getElementById(containerId);
+  const btnWrap = document.getElementById("btns" + targetKey.toUpperCase());
+  wrap.style.display = "block";
+  btnWrap.innerHTML = "";
+  options.forEach(val => {
+    const b = document.createElement('button');
+    b.className = 'scoreBtn';
+    b.textContent = val;
+    b.dataset.val = val;
+    b.onclick = () => {
+      selected[targetKey] = val;
+      Array.from(btnWrap.children).forEach(x=>x.classList.remove('selected'));
+      b.classList.add('selected');
+      checkReady();
+    };
+    btnWrap.appendChild(b);
+  });
+}
+
+function checkReady() {
+  if (selected.a !== null && selected.b !== null && selected.c !== null) {
+    submitBtn.classList.add('active');
+  } else {
+    submitBtn.classList.remove('active');
+  }
+}
 
 function setStatus(t){ statusEl.textContent = t; }
 
-function submitScore(points){
-  if(!currentStudent) return;
+function submitAll() {
+  if (!currentStudent || !selected.a || !selected.b || !selected.c) return;
   const url = FORM_BASE
     + '?usp=pp_url'
     + '&' + ENTRY_STUDENT + '=' + encodeURIComponent(currentStudent)
     + '&' + ENTRY_BOOTH   + '=' + encodeURIComponent(BOOTH_ID)
-    + '&' + ENTRY_POINTS  + '=' + encodeURIComponent(points);
+    + '&' + ENTRY_A       + '=' + encodeURIComponent(selected.a)
+    + '&' + ENTRY_B       + '=' + encodeURIComponent(selected.b)
+    + '&' + ENTRY_C       + '=' + encodeURIComponent(selected.c);
   window.open(url, '_blank');
-  setStatus('Opened form with +' + points + ' — tap Submit there');
+  setStatus('Form opened, please submit there');
   scanning = false;
-  pointsRow.classList.remove('show');
-  resetWrap.classList.add('show');
+  document.getElementById('submitWrap').style.display = "none";
+  document.getElementById('resetWrap').style.display = "block";
 }
 
 function resetForNext(){
   currentStudent = null;
+  selected = { a:null, b:null, c:null };
   studentEl.textContent = '';
-  pointsRow.classList.remove('show');
-  resetWrap.classList.remove('show');
+  document.getElementById('groupA').style.display = "none";
+  document.getElementById('groupB').style.display = "none";
+  document.getElementById('groupC').style.display = "none";
+  document.getElementById('submitWrap').style.display = "none";
+  document.getElementById('resetWrap').style.display = "none";
+  submitBtn.classList.remove('active');
   setStatus('Point the camera at the student QR...');
   scanning = true;
-  cooldownUntil = Date.now() + 1500;   // avoid re-triggering the same card
+  cooldownUntil = Date.now() + 1500;
 }
 
+submitBtn.addEventListener('click', submitAll);
 document.getElementById('resetBtn').addEventListener('click', resetForNext);
 
-/* ---------- camera with safe fallbacks ---------- */
 async function startCamera(){
   const attempts = [
     { video: { facingMode: { ideal: 'environment' } }, audio: false },
     { video: { facingMode: 'environment' },            audio: false },
     { video: true,                                     audio: false }
   ];
-
   for (let i = 0; i < attempts.length; i++){
     try {
       const stream = await navigator.mediaDevices.getUserMedia(attempts[i]);
@@ -121,20 +170,17 @@ async function startCamera(){
       requestAnimationFrame(scanLoop);
       return;
     } catch (err) {
-      if (i === attempts.length - 1){
-        setStatus('Camera error: ' + err.message);
-      }
+      if (i === attempts.length - 1) setStatus('Camera error: ' + err.message);
     }
   }
 }
 
 if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-  setStatus('This browser does not support camera access. Use Safari on iPad with an HTTPS link.');
+  setStatus('This browser does not support camera access. Use Safari on iPad with HTTPS link.');
 } else {
   startCamera();
 }
 
-/* ---------- scan loop ---------- */
 const canvas = document.createElement('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -158,14 +204,13 @@ function scanLoop(){
     currentStudent = id;
     scanning = false;
     studentEl.textContent = id;
-    setStatus('Scanned — choose the score');
-    pointsRow.classList.add('show');
-    resetWrap.classList.remove('show');
+    setStatus('Scanned — select all three scores');
+    buildButtons('groupA', OPTIONS_A, 'a');
+    buildButtons('groupB', OPTIONS_B, 'b');
+    buildButtons('groupC', OPTIONS_C, 'c');
+    document.getElementById('submitWrap').style.display = "block";
   }
 }
 </script>
 </body>
 </html>
-
-
-
