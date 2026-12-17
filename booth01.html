@@ -112,7 +112,9 @@ function buildButtons(containerId, options, targetKey) {
 }
 
 function checkReady() {
-  if (selected.a !== null && selected.b !== null && selected.c !== null) {
+  if (!currentStudent) return;
+if (selected.a === null || selected.b === null || selected.c === null) return;
+ {
     submitBtn.classList.add('active');
   } else {
     submitBtn.classList.remove('active');
