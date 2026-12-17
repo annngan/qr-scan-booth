@@ -112,6 +112,7 @@ function buildButtons(containerId, options, targetKey) {
 }
 
 function checkReady() {
+  console.log(selected);
   if (selected.a !== null && selected.b !== null && selected.c !== null) {
     submitBtn.classList.add('active');
   } else {
