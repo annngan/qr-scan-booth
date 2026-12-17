@@ -122,7 +122,8 @@ function checkReady() {
 function setStatus(t){ statusEl.textContent = t; }
 
 function submitAll() {
-  if (!currentStudent || !selected.a || !selected.b || !selected.c) return;
+  if (!currentStudent) return;
+if (selected.a === null || selected.b === null || selected.c === null) return;
   const url = FORM_BASE
     + '?usp=pp_url'
     + '&' + ENTRY_STUDENT + '=' + encodeURIComponent(currentStudent)
