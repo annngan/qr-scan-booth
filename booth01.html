@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Booth QR Scanner</title>
+<style>
+*{box-sizing:border-box}
+body { font-family: sans-serif; padding:16px; background:#f8f8f8; }
+video { width:100%; max-width:420px; border:2px solid #333; }
+#result { margin:16px 0; font-size:20px; color:#114488; font-weight:bold; }
+.btn-row { margin:16px 0; display:flex; gap:8px; flex-wrap:wrap; }
+button { font-size:18px; padding:12px 16px; flex:1; min-width:70px; }
+#resetBtn { background:#e8e8e8; }
+</style>
+</head>
+<body>
+<h2>Scan Student QR</h2>
+<video id="video" autoplay playsinline></video>
+<div id="result"></div>
+<div class="btn-row" id="buttonArea" style="display:none;">
+  <button id="resetBtn">Next Student</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+const video = document.getElementById('video');
+const resultDiv = document.getElementById('result');
+const buttonArea = document.getElementById('buttonArea');
+
+// ===== EDIT THESE FOR YOUR BOOTH =====
+const FORM_BASE     = "https://docs.google.com/forms/d/e/REPLACE_FORM_ID/viewform";
+const ENTRY_STUDENT = "entry.111111111";
+const ENTRY_BOOTH   = "entry.222222222";
+const ENTRY_POINTS  = "entry.333333333";
+const BOOTH_ID      = "Booth_1";
+const SCORE_BUTTONS = [3,5,7]; // change for each booth
+// ======================================
+
+let studentId = "";
+let scanning = true;
+
+navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+.then(stream => {
+  video.srcObject = stream;
+  scanLoop();
+})
+.catch(err => {
+  resultDiv.textContent = "Camera error: " + err.message;
+});
+
+function scanLoop(){
+  if (!scanning) {
+    requestAnimationFrame(scanLoop);
+    return;
+  }
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0);
+  const imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+  const code = jsQR(imgData.data, canvas.width, canvas.height);
+
+  if(code){
+    scanning = false;
+    studentId = code.data.trim();
+    resultDiv.textContent = "Scanned: " + studentId;
+    renderScoreButtons();
+  }
+  requestAnimationFrame(scanLoop);
+}
+
+function renderScoreButtons(){
+  buttonArea.innerHTML = "";
+  SCORE_BUTTONS.forEach(pts => {
+    const btn = document.createElement("button");
+    btn.textContent = "+" + pts;
+    btn.onclick = () => openForm(pts);
+    buttonArea.appendChild(btn);
+  });
+  const resetBtn = document.createElement("button");
+  resetBtn.textContent = "Next Student";
+  resetBtn.id = "resetBtn";
+  resetBtn.onclick = resetScan;
+  buttonArea.appendChild(resetBtn);
+  buttonArea.style.display = "flex";
+}
+
+function openForm(points){
+  const target = `${FORM_BASE}?${ENTRY_STUDENT}=${encodeURIComponent(studentId)}&${ENTRY_BOOTH}=${encodeURIComponent(BOOTH_ID)}&${ENTRY_POINTS}=${encodeURIComponent(points)}`;
+  window.open(target, "_blank");
+}
+
+function resetScan(){
+  buttonArea.style.display = "none";
+  resultDiv.textContent = "";
+  studentId = "";
+  scanning = true;
+}
+</script>
+</body>
+</html>
+
