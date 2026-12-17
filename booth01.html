@@ -117,6 +117,8 @@ function checkReady() {
   } else {
     submitBtn.classList.remove('active');
   }
+if (!currentStudent) return;
+if (selected.a === null || selected.b === null || selected.c === null) return;
 }
 
 function setStatus(t){ statusEl.textContent = t; }
